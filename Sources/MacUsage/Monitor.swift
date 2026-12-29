@@ -18,7 +18,8 @@ final class Monitor {
     /// While this runs, the root command started by `awakeWithLidClosed` keeps sleep disabled.
     private var lidHold: Process?
     private var sleepDisabled = isSleepDisabled()
-    private(set) var askingForPassword = false
+    /// True while the password prompt is open or sleep is being restored.
+    private(set) var changingLidSetting = false
     private var loginStatus = SMAppService.mainApp.status
 
     init() {
@@ -57,11 +58,17 @@ final class Monitor {
     var awakeWithLidClosed: Bool {
         get { sleepDisabled }
         set {
-            guard newValue != sleepDisabled, !askingForPassword else { return }
+            guard newValue != sleepDisabled, !changingLidSetting else { return }
             if !newValue, let lidHold {
                 lidHold.terminate()
                 self.lidHold = nil
-                sleepDisabled = false
+                changingLidSetting = true
+                Task {
+                    // Root restores sleep a moment after our process ends.
+                    for _ in 0..<30 where isSleepDisabled() { try? await Task.sleep(for: .milliseconds(100)) }
+                    sleepDisabled = isSleepDisabled()
+                    changingLidSetting = false
+                }
                 return
             }
             var command = "/usr/bin/pmset -a disablesleep 0"
@@ -71,14 +78,14 @@ final class Monitor {
                 // Root waits for our process to end, then restores sleep: no second password, even after a crash.
                 command = "/usr/bin/pmset -a disablesleep 1 && { (/usr/bin/caffeinate -w \(hold.processIdentifier); \(command)) >/dev/null 2>&1 & }"
             }
-            askingForPassword = true
+            changingLidSetting = true
             Task {
                 if await !runAsAdmin(command), newValue {
                     lidHold?.terminate()
                     lidHold = nil
                 }
                 sleepDisabled = isSleepDisabled()
-                askingForPassword = false
+                changingLidSetting = false
             }
         }
     }

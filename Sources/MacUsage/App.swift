@@ -55,7 +55,7 @@ private struct Panel: View {
                       isOn: $monitor.keepAwake)
             SwitchRow(name: "Stay awake with lid closed", note: "Needs your password. Can overheat in a bag.",
                       isOn: $monitor.awakeWithLidClosed)
-                .disabled(monitor.askingForPassword)
+                .disabled(monitor.changingLidSetting)
             SwitchRow(name: "Open at login", isOn: $monitor.openAtLogin)
             Divider()
             Button("Quit") { NSApp.terminate(nil) }
