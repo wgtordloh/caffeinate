@@ -3,12 +3,14 @@ import Observation
 
 @MainActor @Observable
 final class Monitor {
-    private(set) var cpu: Double?
-    private(set) var gpu: Double?
-    private(set) var memory: UInt64?
-    let totalMemory = ProcessInfo.processInfo.physicalMemory
+    private(set) var cpu: CPU?
+    private(set) var loads: [Double] = []
+    private(set) var gpu: GPU?
+    private(set) var memory: Memory?
+    let cores = ProcessInfo.processInfo.activeProcessorCount
+    let totalMemory = Int(ProcessInfo.processInfo.physicalMemory)
 
-    var ram: Double? { memory.map { Double($0) / Double(totalMemory) } }
+    var ram: Double? { memory.map { Double($0.used) / Double(totalMemory) } }
 
     @ObservationIgnored private var lastTicks = cpuTicks()
     private var caffeinate: Process?
@@ -24,10 +26,11 @@ final class Monitor {
 
     private func refresh() {
         let ticks = cpuTicks()
-        if let lastTicks, let ticks { cpu = cpuLoad(from: lastTicks, to: ticks) }
+        if let lastTicks, let ticks { cpu = cpuUsage(from: lastTicks, to: ticks) }
         lastTicks = ticks
-        gpu = gpuLoad()
-        memory = memoryUsed()
+        loads = loadAverages()
+        gpu = gpuUsage()
+        memory = memoryUsage()
     }
 
     var keepAwake: Bool {

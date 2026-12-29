@@ -8,9 +8,9 @@ struct MacUsageApp: App {
         MenuBarExtra {
             Panel(monitor: monitor)
         } label: {
-            Image(nsImage: menuBarImage(loads: [monitor.cpu, monitor.gpu, monitor.ram], awake: monitor.keepAwake))
+            Image(nsImage: menuBarImage(loads: [monitor.cpu?.load, monitor.gpu?.load, monitor.ram], awake: monitor.keepAwake))
                 .accessibilityLabel(
-                    "CPU \(percent(monitor.cpu)), GPU \(percent(monitor.gpu)), RAM \(percent(monitor.ram))"
+                    "CPU \(percent(monitor.cpu?.load)), GPU \(percent(monitor.gpu?.load)), RAM \(percent(monitor.ram))"
                         + (monitor.keepAwake ? ", keeping awake" : ""))
         }
         .menuBarExtraStyle(.window)
@@ -22,16 +22,35 @@ private struct Panel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Meter(name: "CPU", load: monitor.cpu)
-            Meter(name: "GPU", load: monitor.gpu)
-            Meter(name: "RAM", load: monitor.ram, detail: memoryDetail)
+            Meter(name: "CPU", load: monitor.cpu?.load, amount: coresInUse, details: [
+                ("User", percent(monitor.cpu?.user)),
+                ("System", percent(monitor.cpu?.system)),
+                ("Load average", monitor.loads.map { String(format: "%.1f", $0) }.joined(separator: "  ")),
+            ])
+            Meter(name: "GPU", load: monitor.gpu?.load, amount: monitor.gpu.map { size($0.memory) }, details: [
+                ("Renderer", percent(monitor.gpu?.renderer)),
+                ("Tiler", percent(monitor.gpu?.tiler)),
+                ("Cores", monitor.gpu?.cores.map(String.init) ?? "–"),
+            ])
+            Meter(name: "RAM", load: monitor.ram, amount: memoryInUse, details: [
+                ("App", size(monitor.memory?.app)),
+                ("Wired", size(monitor.memory?.wired)),
+                ("Compressed", size(monitor.memory?.compressed)),
+                ("Swap", size(monitor.memory?.swap)),
+            ])
             Divider()
             Toggle(isOn: $monitor.keepAwake) {
-                Text("Keep awake").frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep awake")
+                    Text("Mac and screen stay on. Closing the lid still puts it to sleep.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch)
             .controlSize(.mini)
-            .help("Stops the Mac and its display from sleeping while the lid is open")
             Divider()
             Button("Quit") { NSApp.terminate(nil) }
                 .buttonStyle(.plain)
@@ -39,33 +58,32 @@ private struct Panel: View {
                 .keyboardShortcut("q")
         }
         .padding(14)
-        .frame(width: 220)
+        .frame(width: 240)
     }
 
-    private var memoryDetail: String? {
-        monitor.memory.map {
-            let gigabyte = 1_073_741_824.0
-            return String(format: "%.1f of %.0f GB", Double($0) / gigabyte, Double(monitor.totalMemory) / gigabyte)
-        }
+    private var coresInUse: String? {
+        monitor.cpu.map { String(format: "%.1f of %d cores", $0.load * Double(monitor.cores), monitor.cores) }
+    }
+
+    private var memoryInUse: String? {
+        monitor.memory.map { "\(gigabytes($0.used)) of \(monitor.totalMemory / 1_073_741_824) GB" }
     }
 }
 
 private struct Meter: View {
     let name: String
     let load: Double?
-    var detail: String?
+    let amount: String?
+    let details: [(name: String, value: String)]
 
     var body: some View {
         VStack(spacing: 5) {
             HStack(alignment: .firstTextBaseline) {
                 Text(name)
                 Spacer()
-                if let detail {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-                Text(percent(load)).frame(minWidth: 36, alignment: .trailing)
+                if let amount { Text(amount) }
+                Text(percent(load)).foregroundStyle(.secondary).frame(minWidth: 40, alignment: .trailing)
             }
-            .monospacedDigit()
             // Not ProgressView: its empty track is invisible in light mode.
             GeometryReader { track in
                 Rectangle().fill(.primary).frame(width: track.size.width * min(load ?? 0, 1))
@@ -74,13 +92,31 @@ private struct Meter: View {
             .background(.quaternary)
             .clipShape(Capsule())
             .accessibilityHidden(true)
+            ForEach(details, id: \.name) { detail in
+                HStack {
+                    Text(detail.name)
+                    Spacer()
+                    Text(detail.value)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
         }
+        .monospacedDigit()
         .accessibilityElement(children: .combine)
     }
 }
 
 func percent(_ load: Double?) -> String {
     load.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
+}
+
+private func gigabytes(_ bytes: Int) -> String {
+    String(format: "%.1f", Double(bytes) / 1_073_741_824)
+}
+
+private func size(_ bytes: Int?) -> String {
+    bytes.map { gigabytes($0) + " GB" } ?? "–"
 }
 
 /// One thin bar per load, plus a cup while keep-awake is on. A template image, so macOS colours it.
