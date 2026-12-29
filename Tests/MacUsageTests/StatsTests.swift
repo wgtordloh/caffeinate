@@ -26,5 +26,5 @@ import Testing
 @Test func liveReadingsAreInRange() throws {
     #expect(try #require(cpuTicks()).count == 4)
     #expect(try (1...Int(ProcessInfo.processInfo.physicalMemory)).contains(#require(memoryUsage()).used))
-    if let gpu = gpuUsage()?.load { #expect((0...1).contains(gpu)) }
+    if let gpu = gpuUsage().load { #expect((0...1).contains(gpu)) }
 }

@@ -10,14 +10,23 @@ Needs macOS 14 or later and Xcode.
 
 ```sh
 ./build.sh
-open MacUsage.app
+cp -R MacUsage.app /Applications/
+open /Applications/MacUsage.app
 ```
 
-Move `MacUsage.app` to `/Applications` to keep it.
+The app opens at login from then on. Turn that off with "Open at login" in the panel.
 
 ## Keep awake
 
 The switch runs `caffeinate -di`, which stops the Mac and its display from sleeping when idle. It ends when you turn the switch off or the app quits. Closing the lid still puts the Mac to sleep.
+
+## Stay awake with lid closed
+
+This switch runs `pmset -a disablesleep 1`, a system-wide setting that needs an admin password. Normal sleep comes back, without a second password, when you turn the switch off or the app quits or crashes.
+
+If the Mac loses power while the switch is on, the setting can survive the restart. The switch then shows on, and turning it off asks for your password. Without the app, run `sudo pmset -a disablesleep 0`.
+
+A closed Mac that stays awake can overheat in a bag and will drain its battery.
 
 ## What the numbers mean
 

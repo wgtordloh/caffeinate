@@ -68,19 +68,25 @@ struct GPU {
     let memory, cores: Int?
 }
 
-func gpuUsage() -> GPU? {
-    // shortcut: reads the first GPU only, list all matches if Macs with two GPUs matter.
-    let gpu = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOAccelerator"))
-    guard gpu != 0 else { return nil }
-    defer { IOObjectRelease(gpu) }
-    func property(_ key: String) -> Any? {
-        IORegistryEntryCreateCFProperty(gpu, key as CFString, nil, 0)?.takeRetainedValue()
-    }
-    let stats = property("PerformanceStatistics") as? [String: Any]
+func gpuUsage() -> GPU {
+    let stats = registryValue("IOAccelerator", "PerformanceStatistics") as? [String: Any]
     func load(_ key: String) -> Double? { (stats?[key] as? Double).map { $0 / 100 } }
     return GPU(load: load("Device Utilization %"),
                renderer: load("Renderer Utilization %"),
                tiler: load("Tiler Utilization %"),
                memory: stats?["In use system memory"] as? Int,
-               cores: property("gpu-core-count") as? Int)
+               cores: registryValue("IOAccelerator", "gpu-core-count") as? Int)
+}
+
+/// Whether the system-wide `pmset disablesleep` setting is on, whoever turned it on.
+func isSleepDisabled() -> Bool {
+    registryValue("IOPMrootDomain", "SleepDisabled") as? Bool ?? false
+}
+
+private func registryValue(_ service: String, _ key: String) -> Any? {
+    // shortcut: reads the first match only, list all matches if Macs with two GPUs matter.
+    let entry = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(service))
+    guard entry != 0 else { return nil }
+    defer { IOObjectRelease(entry) }
+    return IORegistryEntryCreateCFProperty(entry, key as CFString, nil, 0)?.takeRetainedValue()
 }

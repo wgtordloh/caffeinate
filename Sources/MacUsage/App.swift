@@ -2,16 +2,28 @@ import SwiftUI
 
 @main
 struct MacUsageApp: App {
-    @State private var monitor = Monitor()
+    @State private var monitor: Monitor
+
+    init() {
+        let monitor = Monitor()
+        // On by default, but set only once so that turning it off sticks.
+        if !UserDefaults.standard.bool(forKey: "didSetOpenAtLogin") {
+            UserDefaults.standard.set(true, forKey: "didSetOpenAtLogin")
+            monitor.openAtLogin = true
+        }
+        _monitor = State(initialValue: monitor)
+    }
+
+    private var awake: Bool { monitor.keepAwake || monitor.awakeWithLidClosed }
 
     var body: some Scene {
         MenuBarExtra {
             Panel(monitor: monitor)
         } label: {
-            Image(nsImage: menuBarImage(loads: [monitor.cpu?.load, monitor.gpu?.load, monitor.ram], awake: monitor.keepAwake))
+            Image(nsImage: menuBarImage(loads: [monitor.cpu?.load, monitor.gpu?.load, monitor.ram], awake: awake))
                 .accessibilityLabel(
                     "CPU \(percent(monitor.cpu?.load)), GPU \(percent(monitor.gpu?.load)), RAM \(percent(monitor.ram))"
-                        + (monitor.keepAwake ? ", keeping awake" : ""))
+                        + (awake ? ", keeping awake" : ""))
         }
         .menuBarExtraStyle(.window)
     }
@@ -39,18 +51,12 @@ private struct Panel: View {
                 ("Swap", size(monitor.memory?.swap)),
             ])
             Divider()
-            Toggle(isOn: $monitor.keepAwake) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Keep awake")
-                    Text("Mac and screen stay on. Closing the lid still puts it to sleep.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+            SwitchRow(name: "Keep awake", note: "Mac and screen stay on. Closing the lid still puts it to sleep.",
+                      isOn: $monitor.keepAwake)
+            SwitchRow(name: "Stay awake with lid closed", note: "Needs your password. Can overheat in a bag.",
+                      isOn: $monitor.awakeWithLidClosed)
+                .disabled(monitor.askingForPassword)
+            SwitchRow(name: "Open at login", isOn: $monitor.openAtLogin)
             Divider()
             Button("Quit") { NSApp.terminate(nil) }
                 .buttonStyle(.plain)
@@ -59,6 +65,7 @@ private struct Panel: View {
         }
         .padding(14)
         .frame(width: 240)
+        .onAppear { monitor.refreshLoginStatus() }
     }
 
     private var coresInUse: String? {
@@ -67,6 +74,30 @@ private struct Panel: View {
 
     private var memoryInUse: String? {
         monitor.memory.map { "\(gigabytes($0.used)) of \(monitor.totalMemory / 1_073_741_824) GB" }
+    }
+}
+
+private struct SwitchRow: View {
+    let name: String
+    var note: String?
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                if let note {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .toggleStyle(.switch)
+        .controlSize(.mini)
+        .accessibilityLabel(name)
     }
 }
 
