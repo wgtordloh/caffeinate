@@ -51,11 +51,40 @@ private struct Panel: View {
                 ("Swap", size(monitor.memory?.swap)),
             ])
             Divider()
-            SwitchRow(name: "Keep awake", note: "Mac and screen stay on. Closing the lid still puts it to sleep.",
+            SwitchRow(name: "Keep awake", note: "Closing the lid still puts the Mac to sleep.",
                       isOn: $monitor.keepAwake)
+            Picker("What to keep awake", selection: $monitor.keepScreenOn) {
+                Text("Mac only").tag(false)
+                Text("Mac and screen").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.small)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
             SwitchRow(name: "Stay awake with lid closed", note: "Needs your password. Can overheat in a bag.",
                       isOn: $monitor.awakeWithLidClosed)
                 .disabled(monitor.changingLidSetting)
+            VStack(spacing: 6) {
+                HStack {
+                    Text("Turn off after")
+                    Spacer()
+                    Group {
+                        if let countdown = monitor.countdown {
+                            Text(timerInterval: countdown, countsDown: true)
+                        } else if monitor.timeLimit == 0 {
+                            Text("No limit")
+                        }
+                    }
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                }
+                HStack {
+                    TimePart(name: "hours", seconds: 3600, count: 24, total: $monitor.timeLimit)
+                    TimePart(name: "minutes", seconds: 60, count: 60, total: $monitor.timeLimit)
+                    TimePart(name: "seconds", seconds: 1, count: 60, total: $monitor.timeLimit)
+                }
+            }
+            Divider()
             SwitchRow(name: "Open at login", isOn: $monitor.openAtLogin)
             Divider()
             Button("Quit") { NSApp.terminate(nil) }
@@ -74,6 +103,27 @@ private struct Panel: View {
 
     private var memoryInUse: String? {
         monitor.memory.map { "\(gigabytes($0.used)) of \(monitor.totalMemory / 1_073_741_824) GB" }
+    }
+}
+
+/// Picks the hours, minutes or seconds of a total given in seconds.
+private struct TimePart: View {
+    let name: String
+    let seconds: Int
+    let count: Int
+    @Binding var total: Int
+
+    private var value: Int { total / seconds % count }
+
+    var body: some View {
+        Picker("Turn off after, \(name)", selection: Binding(
+            get: { value },
+            set: { total += ($0 - value) * seconds }
+        )) {
+            ForEach(0..<count, id: \.self) { Text("\($0) \(name.prefix(1))") }
+        }
+        .labelsHidden()
+        .controlSize(.small)
     }
 }
 

@@ -21,6 +21,8 @@ final class Monitor {
     /// True while the password prompt is open or sleep is being restored.
     private(set) var changingLidSetting = false
     private var loginStatus = SMAppService.mainApp.status
+    private var timeLimitRange: ClosedRange<Date>?
+    @ObservationIgnored private var timer: Task<Void, Never>?
 
     init() {
         Task { [weak self] in
@@ -46,11 +48,50 @@ final class Monitor {
         set {
             guard newValue != keepAwake else { return }
             if newValue {
-                caffeinate = startCaffeinate("-di")
+                caffeinate = startCaffeinate(keepScreenOn ? "-di" : "-i")
+                restartTimer()
             } else {
                 caffeinate?.terminate()
                 caffeinate = nil
             }
+        }
+    }
+
+    /// Whether "Keep awake" covers the screen too, or lets it turn off while the Mac runs.
+    var keepScreenOn = UserDefaults.standard.object(forKey: "keepScreenOn") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(keepScreenOn, forKey: "keepScreenOn")
+            guard let old = caffeinate else { return }
+            caffeinate = startCaffeinate(keepScreenOn ? "-di" : "-i")
+            old.terminate()
+        }
+    }
+
+    /// Seconds until both awake switches turn off, or 0 for no limit.
+    var timeLimit = UserDefaults.standard.integer(forKey: "timeLimit") {
+        didSet {
+            UserDefaults.standard.set(timeLimit, forKey: "timeLimit")
+            restartTimer()
+        }
+    }
+
+    /// The running time limit, or nil if there is none or nothing is being kept awake.
+    var countdown: ClosedRange<Date>? {
+        keepAwake || (sleepDisabled && lidHold != nil) ? timeLimitRange : nil
+    }
+
+    private func restartTimer() {
+        timer?.cancel()
+        timeLimitRange = nil
+        guard timeLimit > 0 else { return }
+        let limit = timeLimit
+        timeLimitRange = .now ... .now.addingTimeInterval(Double(limit))
+        // Not `caffeinate -t`: this clock also counts time spent asleep, so it matches the countdown shown.
+        timer = Task {
+            guard (try? await Task.sleep(for: .seconds(limit))) != nil else { return }
+            keepAwake = false
+            // Without lidHold, turning it off would ask for the password.
+            if lidHold != nil { awakeWithLidClosed = false }
         }
     }
 
@@ -80,11 +121,14 @@ final class Monitor {
             }
             changingLidSetting = true
             Task {
-                if await !runAsAdmin(command), newValue {
+                let done = await runAsAdmin(command)
+                sleepDisabled = isSleepDisabled()
+                if newValue, done {
+                    restartTimer()
+                } else if newValue {
                     lidHold?.terminate()
                     lidHold = nil
                 }
-                sleepDisabled = isSleepDisabled()
                 changingLidSetting = false
             }
         }
