@@ -82,3 +82,7 @@ swift test
    ```
 
 The release workflow tests and builds that commit, then publishes it with its changelog entry. Release tags cannot be moved or deleted: fix a bad release with a new version.
+
+## Licence
+
+[MIT](LICENSE)

@@ -4,6 +4,10 @@ All notable changes to Mac Usage. The format follows [Keep a Changelog](https://
 
 ## [Unreleased]
 
+### Added
+
+- MIT licence.
+
 ## [1.0.0] - 2026-12-30
 
 First release. Needs macOS 15 or later on a Mac with Apple silicon.
