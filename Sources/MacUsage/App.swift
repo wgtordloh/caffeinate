@@ -3,9 +3,16 @@ import SwiftUI
 @main
 struct MacUsageApp: App {
     @State private var monitor: Monitor
+    private let history: History?
 
     init() {
-        let monitor = Monitor()
+        do {
+            history = try History(url: History.defaultURL)
+        } catch {
+            NSLog("Usage is not being recorded: \(error)")
+            history = nil
+        }
+        let monitor = Monitor(history: history)
         // On by default, but set only once so that turning it off sticks.
         if !UserDefaults.standard.bool(forKey: "didSetOpenAtLogin") {
             UserDefaults.standard.set(true, forKey: "didSetOpenAtLogin")
@@ -26,11 +33,18 @@ struct MacUsageApp: App {
                         + (awake ? ", keeping awake" : ""))
         }
         .menuBarExtraStyle(.window)
+
+        Window("Usage Report", id: "report") { ReportView(history: history) }
+            .defaultSize(width: 960, height: 760)
+            .defaultLaunchBehavior(.suppressed)
+            .restorationBehavior(.disabled)
     }
 }
 
 private struct Panel: View {
     @Bindable var monitor: Monitor
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -87,10 +101,19 @@ private struct Panel: View {
             Divider()
             SwitchRow(name: "Open at login", isOn: $monitor.openAtLogin)
             Divider()
-            Button("Quit") { NSApp.terminate(nil) }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .keyboardShortcut("q")
+            HStack {
+                Button("Usage report…") {
+                    dismiss()
+                    openWindow(id: "report")
+                    // A menu bar app is never in front by itself.
+                    NSApp.activate()
+                }
+                Spacer()
+                Button("Quit") { NSApp.terminate(nil) }
+                    .foregroundStyle(.secondary)
+                    .keyboardShortcut("q")
+            }
+            .buttonStyle(.plain)
         }
         .padding(14)
         .frame(width: 240)
@@ -192,11 +215,11 @@ func percent(_ load: Double?) -> String {
     load.map { "\(Int(($0 * 100).rounded()))%" } ?? "–"
 }
 
-private func gigabytes(_ bytes: Int) -> String {
+func gigabytes(_ bytes: Int) -> String {
     String(format: "%.1f", Double(bytes) / 1_073_741_824)
 }
 
-private func size(_ bytes: Int?) -> String {
+func size(_ bytes: Int?) -> String {
     bytes.map { gigabytes($0) + " GB" } ?? "–"
 }
 

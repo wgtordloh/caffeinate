@@ -13,6 +13,7 @@ final class Monitor {
 
     var ram: Double? { memory.map { Double($0.used) / Double(totalMemory) } }
 
+    private let history: History?
     @ObservationIgnored private var lastTicks = cpuTicks()
     private var caffeinate: Process?
     /// While this runs, the root command started by `awakeWithLidClosed` keeps sleep disabled.
@@ -24,7 +25,8 @@ final class Monitor {
     private var timeLimitRange: ClosedRange<Date>?
     @ObservationIgnored private var timer: Task<Void, Never>?
 
-    init() {
+    init(history: History? = nil) {
+        self.history = history
         Task { [weak self] in
             while let self {
                 // Wait first: CPU load measured over the first few milliseconds is meaningless.
@@ -42,6 +44,21 @@ final class Monitor {
         gpu = gpuUsage()
         memory = memoryUsage()
         sleepDisabled = isSleepDisabled()
+        if let history {
+            let reading = reading
+            let now = Date.now
+            Task { await history.add(reading, at: now) }
+        }
+    }
+
+    private var reading: [Metric: Double] {
+        let values: [Metric: Double?] = [
+            .cpu: cpu?.load, .cpuUser: cpu?.user, .cpuSystem: cpu?.system, .loadAverage: loads.first,
+            .gpu: gpu?.load, .gpuRenderer: gpu?.renderer, .gpuTiler: gpu?.tiler, .gpuMemory: gpu?.memory.map(Double.init),
+            .ram: ram, .ramApp: memory.map { Double($0.app) }, .ramWired: memory.map { Double($0.wired) },
+            .ramCompressed: memory.map { Double($0.compressed) }, .swap: memory.map { Double($0.swap) },
+        ]
+        return values.compactMapValues { $0 }
     }
 
     var keepAwake: Bool {
