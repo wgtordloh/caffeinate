@@ -27,8 +27,9 @@ final class Monitor {
     init() {
         Task { [weak self] in
             while let self {
-                refresh()
+                // Wait first: CPU load measured over the first few milliseconds is meaningless.
                 try? await Task.sleep(for: .seconds(2), tolerance: .milliseconds(500))
+                refresh()
             }
         }
     }
