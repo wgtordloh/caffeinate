@@ -4,9 +4,15 @@ A small macOS menu bar app that shows CPU, GPU and RAM usage, and can keep the M
 
 The three bars in the menu bar are CPU, GPU and RAM, left to right. Click them for the details and the "Keep awake" switch. A cup appears next to the bars while the switch is on.
 
+## Install
+
+Needs macOS 15 or later on a Mac with Apple silicon. Download the zip from [Releases](https://github.com/wgtordloh/mac_usage/releases), unzip it, and move `MacUsage.app` to `/Applications`.
+
+The app is not notarised by Apple, so macOS blocks it the first time. Open System Settings > Privacy & Security and choose Open Anyway.
+
 ## Build and run
 
-Needs macOS 15 or later and Xcode.
+Needs Xcode.
 
 ```sh
 ./build.sh
@@ -62,3 +68,17 @@ A closed Mac that stays awake can overheat in a bag and will drain its battery.
 ```sh
 swift test
 ```
+
+## Release
+
+`main` changes only through pull requests that pass CI. List what changed for users under "Unreleased" in `CHANGELOG.md`. To release:
+
+1. In a pull request, rename "Unreleased" to the new version and date, add a new empty "Unreleased" above it, set `CFBundleShortVersionString` in `Info.plist` to that version, and raise `CFBundleVersion` by one.
+2. Once it is merged, tag that commit on `main`:
+
+   ```sh
+   git tag -a v1.0.1 -m "Mac Usage 1.0.1"
+   git push origin v1.0.1
+   ```
+
+The release workflow tests and builds that commit, then publishes it with its changelog entry. Release tags cannot be moved or deleted: fix a bad release with a new version.
