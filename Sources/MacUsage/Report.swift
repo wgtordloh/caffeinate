@@ -121,19 +121,23 @@ struct Report {
             weekHours[metric] = sums.mapValues { $0.total / $0.count }
         }
 
-        busiestHours = Dictionary(grouping: minutes.times.indices) { minutes.times[$0] / 3600 * 3600 }
-            // A few busy minutes do not make a busy hour.
-            .filter { $0.value.count >= 10 }
-            .map { hour, rows in
-                func average(_ metric: Metric) -> Double? {
-                    let values = rows.map { minutes.average[metric]![$0] }.filter { !$0.isNaN }
-                    return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
-                }
-                return BusyHour(start: Date(timeIntervalSince1970: Double(hour)), cpu: average(.cpu), gpu: average(.gpu),
-                                ram: average(.ram), topApp: topApps[hour])
+        busiestHours = Self.busiestHours(in: minutes, topApps: topApps)
+    }
+
+    private static func busiestHours(in minutes: Minutes, topApps: [Int: String]) -> [BusyHour] {
+        var hours: [BusyHour] = []
+        let rowsByHour: [Int: [Int]] = Dictionary(grouping: minutes.times.indices) { minutes.times[$0] / 3600 * 3600 }
+        // A few busy minutes do not make a busy hour.
+        for (hour, rows) in rowsByHour where rows.count >= 10 {
+            func average(_ metric: Metric) -> Double? {
+                let values = rows.map { minutes.average[metric]![$0] }.filter { !$0.isNaN }
+                return values.isEmpty ? nil : values.reduce(0, +) / Double(values.count)
             }
-            .sorted { ($0.cpu ?? 0) > ($1.cpu ?? 0) }
-            .prefix(10).map { $0 }
+            hours.append(BusyHour(start: Date(timeIntervalSince1970: Double(hour)), cpu: average(.cpu), gpu: average(.gpu),
+                                  ram: average(.ram), topApp: topApps[hour]))
+        }
+        hours.sort { ($0.cpu ?? 0) > ($1.cpu ?? 0) }
+        return Array(hours.prefix(10))
     }
 
     private static func points(times: [Int], average: [Double], peak: [Double], step: Int, offset: Int) -> [Point] {
