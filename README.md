@@ -6,7 +6,7 @@ The three bars in the menu bar are CPU, GPU and RAM, left to right. Click them f
 
 ## Build and run
 
-Needs macOS 14 or later and Xcode.
+Needs macOS 15 or later and Xcode.
 
 ```sh
 ./build.sh
@@ -15,6 +15,19 @@ open /Applications/MacUsage.app
 ```
 
 The app opens at login from then on. Turn that off with "Open at login" in the panel.
+
+## Usage report
+
+"Usage report…" in the panel opens a window with everything recorded over the last hour, 24 hours, 7 days, 30 days, or since the start:
+
+- **Overview**: averages, peaks, change from the period before, and charts of CPU, GPU and RAM over time.
+- **Patterns**: time spent at each load level, the busiest weekdays and hours, and which app was behind them.
+- **Apps**: CPU time, GPU time and memory per app. GPU time is the driver's own estimate, good for comparing apps but not an exact duration. Programs that start and finish within the same minute are missed.
+- **Statistics**: average, median, 95th percentile, lowest and peak for every reading.
+
+"Export" saves the minute data or the app totals as CSV.
+
+Usage is recorded only while the app runs; the charts leave a gap for the rest. It stays on this Mac, in `~/Library/Application Support/MacUsage/history.sqlite`, and holds app names but nothing about what you did in them. Nothing is deleted automatically: expect up to 120 MB a year. To start over, quit the app and delete that folder.
 
 ## Keep awake
 
