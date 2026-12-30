@@ -1,9 +1,9 @@
 import Foundation
 import Testing
-@testable import MacUsage
+@testable import Caffeinate
 
 private func temporaryHistory() throws -> History {
-    try History(url: .temporaryDirectory.appending(path: "MacUsageTests-\(UUID().uuidString)/history.sqlite"))
+    try History(url: .temporaryDirectory.appending(path: "CaffeinateTests-\(UUID().uuidString)/history.sqlite"))
 }
 
 private let noon = 1_767_009_600  // Monday 29 December 2025, 12:00 UTC

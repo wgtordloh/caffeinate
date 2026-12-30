@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacUsage
+@testable import Caffeinate
 
 @MainActor @Test func keepAwakeTurnsOffWhenTimeIsUp() async throws {
     let monitor = Monitor()

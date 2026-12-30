@@ -74,7 +74,7 @@ actor History {
     private var readings: [Metric: [Double]] = [:]
     private var lastSnapshot: ProcessSnapshot?
 
-    static let defaultURL = URL.applicationSupportDirectory.appending(path: "MacUsage/history.sqlite")
+    static let defaultURL = URL.applicationSupportDirectory.appending(path: "Caffeinate/history.sqlite")
 
     init(url: URL) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

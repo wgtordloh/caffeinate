@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import MacUsage
+@testable import Caffeinate
 
 // Tick order is user, system, idle, nice.
 @Test func cpuUsageSplitsElapsedTicks() {
