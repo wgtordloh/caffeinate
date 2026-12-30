@@ -1,11 +1,12 @@
 import SwiftUI
 
 @main
-struct MacUsageApp: App {
+struct CaffeinateApp: App {
     @State private var monitor: Monitor
     private let history: History?
 
     init() {
+        adoptMacUsageData()
         do {
             history = try History(url: History.defaultURL)
         } catch {
@@ -38,6 +39,17 @@ struct MacUsageApp: App {
             .defaultSize(width: 960, height: 760)
             .defaultLaunchBehavior(.suppressed)
             .restorationBehavior(.disabled)
+    }
+}
+
+/// Takes over history and settings from 1.0.0, when the app was called Mac Usage. Never replaces newer ones.
+func adoptMacUsageData(support: URL = .applicationSupportDirectory,
+                       from old: UserDefaults? = UserDefaults(suiteName: "com.wgtordloh.MacUsage"),
+                       to new: UserDefaults = .standard) {
+    // Fails, as it should, if there is nothing to move or Caffeinate already has a history.
+    try? FileManager.default.moveItem(at: support.appending(path: "MacUsage"), to: support.appending(path: "Caffeinate"))
+    for key in ["keepScreenOn", "timeLimit"] where new.object(forKey: key) == nil {
+        new.set(old?.object(forKey: key), forKey: key)
     }
 }
 

@@ -195,7 +195,7 @@ private func runAsAdmin(_ command: String) async -> Bool {
     let process = Process()
     process.executableURL = URL(filePath: "/usr/bin/osascript")
     process.arguments = ["-e", """
-        do shell script "\(command)" with prompt "Mac Usage wants to change whether this Mac sleeps with the lid closed." with administrator privileges
+        do shell script "\(command)" with prompt "Caffeinate wants to change whether this Mac sleeps with the lid closed." with administrator privileges
         """]
     return await withCheckedContinuation { continuation in
         process.terminationHandler = { continuation.resume(returning: $0.terminationStatus == 0) }

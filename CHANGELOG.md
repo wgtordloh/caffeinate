@@ -1,8 +1,19 @@
 # Changelog
 
-All notable changes to Mac Usage. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to Caffeinate. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-30
+
+Mac Usage is now called Caffeinate.
+
+To update from 1.0.0, quit Mac Usage and delete it from Applications, then open Caffeinate. Your usage history and settings move over the first time it opens. "Open at login" is on again, so turn it off if you had it off.
+
+### Changed
+
+- New name, app file (`Caffeinate.app`) and bundle ID (`com.wgtordloh.Caffeinate`).
+- The history is now in `~/Library/Application Support/Caffeinate`.
 
 ### Added
 
@@ -10,7 +21,7 @@ All notable changes to Mac Usage. The format follows [Keep a Changelog](https://
 
 ## [1.0.0] - 2026-12-30
 
-First release. Needs macOS 15 or later on a Mac with Apple silicon.
+First release, under the name Mac Usage. Needs macOS 15 or later on a Mac with Apple silicon.
 
 ### Added
 
